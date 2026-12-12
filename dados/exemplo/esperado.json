@@ -1,0 +1,13 @@
+{
+  "saldos": {
+    "CX-01": 18,
+    "FT-02": 12,
+    "LT-03": 6
+  },
+  "movimentos": {
+    "CX-01": -2,
+    "LT-03": 1
+  },
+  "total_inicial": 37,
+  "total_final": 36
+}

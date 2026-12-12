@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_DB: inventario, POSTGRES_PASSWORD: demo-local}
+    volumes: [inventario:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    build: .
+    environment: {DB_DSN: "postgresql://postgres:demo-local@db/inventario"}
+    depends_on: {db: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/saude')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  web:
+    build: ./web
+    depends_on: {api: {condition: service_healthy}}
+    ports: ["127.0.0.1:${INVENTARIO_PORT:-8710}:8080"]
+volumes:
+  inventario:

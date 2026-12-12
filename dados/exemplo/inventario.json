@@ -1,0 +1,21 @@
+{
+  "sessao": "INV-010",
+  "local": "ALM-DEMO",
+  "produtos": [
+    {
+      "sku": "CX-01",
+      "nome": "Caixa retornável",
+      "saldo": 20
+    },
+    {
+      "sku": "FT-02",
+      "nome": "Fita de embalagem",
+      "saldo": 12
+    },
+    {
+      "sku": "LT-03",
+      "nome": "Lata de armazenamento",
+      "saldo": 5
+    }
+  ]
+}
