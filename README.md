@@ -1,26 +1,32 @@
-# Inventário com contagem cega
+# Blind inventory count
 
-Uma contagem física com dois operadores e um supervisor. A API dos operadores entrega somente SKU, descrição e rodada disponível. A supervisão pode verificar diferenças e justificar o ajuste de estoque.
+[![Ler em português (PT-BR)](docs/readme-pt-br.svg)](README.pt-BR.md)
 
-## Reproduzir
+Two operators count physical stock independently. A supervisor resolves one disagreement and posts two inventory adjustments. The operator API exposes only the SKU, description and available round so the opening balance cannot influence the count.
 
-Instale Docker com Compose, execute `docker compose up -d --build --wait` e abra **http://localhost:8710**. Selecione os postos na interface; para uso simultâneo, abra navegadores com sessões independentes.
+<img src="docs/operador.png" alt="Mobile operator view showing a counting task without the expected stock quantity" width="270">
 
-| SKU | Operador 1 | Operador 2 | Supervisão |
+*Operator view on a narrow screen. The exercise uses fictional warehouse ALM-DEMO and session INV-010.*
+
+## Count the sample inventory
+
+Use PowerShell and Docker Compose from this directory. Run `docker compose up -d --build --wait`, then open [the app](http://localhost:8710). The React interface calls FastAPI, which prepares the [sample inventory](dados/exemplo/inventario.json) in PostgreSQL. Use separate browser profiles for simultaneous sessions.
+
+| SKU | Operator 1 | Operator 2 | Supervisor |
 |---|---:|---:|---|
-| CX-01 | 18 | 18 | Ajuste de −2 |
-| FT-02 | 12 | Dispensado | Sem ajuste |
-| LT-03 | 7 | 6 | Confirme 6 e escreva o motivo |
+| CX-01 | 18 | 18 | Accept the matching recount, adjustment −2 |
+| FT-02 | 12 | No recount | No change |
+| LT-03 | 7 | 6 | Confirm 6 with a reason, adjustment +1 |
 
-Após a primeira rodada, o segundo operador recebe duas tarefas. Na supervisão, revise o LT-03 e feche o inventário. Os saldos finais serão 18, 12 e 6 unidades. A trilha terá dois movimentos e o total passará de 37 a 36. Use o modo responsivo do navegador para conferir a tela de contagem a 360 px.
+1. As operator 1, submit all three first counts. The second operator receives just two tasks because FT-02 matches its opening quantity.
+2. Switch to operator 2 and record the two recounts. Only LT-03 still needs a decision.
+3. As supervisor, enter 6 for LT-03, supply a reason under **Justificativa** and choose **Registrar revisão**. Then select **Fechar inventário**.
 
-## Contagem e ajustes no navegador
+![Supervisor report with two adjustments and closing inventory of 36 units](docs/fechamento.png)
 
-<img src="docs/operador.png" alt="Tela de contagem do operador no celular, sem saldo esperado" width="240">
+Compare against the [expected balances](dados/exemplo/esperado.json). The final quantities are **18, 12 and 6**, respectively. The opening 37 units become 36 after the two adjustments. The browser's responsive mode can reproduce the count screen at 360 pixels wide.
 
-![Relatório da supervisão com os dois ajustes lançados](docs/fechamento.png)
-
-## Verificar
+## Verify and stop
 
 ```powershell
 docker compose exec api python -m inventario preparar
@@ -29,10 +35,14 @@ docker compose run --rm web npm test -- --run
 docker compose down
 ```
 
-A preparação é idempotente. A suíte de integração cria um esquema temporário no PostgreSQL e verifica ocultação de saldos na API, perfis, zero, quantidade negativa, reenvio da contagem e fechamento concorrente. Os dados sintéticos de referência residem em `dados/exemplo/`.
+The preparation command preserves an existing session. [API tests](tests/test_fluxo.py) use temporary PostgreSQL schemas to check role permissions, hidden balances, zero and negative quantities, retries and concurrent closing. [Frontend tests](web/src/model.test.ts) check quantity handling.
 
-## Persistência
+## What keeps a count consistent
 
-O saldo de abertura fica congelado por SKU e local. O sistema admite uma sessão aberta por local; o único escritor de movimentos nesta aplicação é o fechamento da supervisão. O servidor bloqueia a sessão, verifica cada quantidade final e grava ajustes e encerramento na mesma transação. Um reenvio retorna o resultado já gravado.
+The [domain logic](inventario/dominio.py) freezes the opening balance by SKU and location. Each location can have one open count. Only the supervisor's closing operation writes stock movements. The server locks the session and commits the adjustments and final state together. Repeating that request returns the existing result.
 
-A interface usa React; a API usa FastAPI e PostgreSQL. Os acessos de demonstração e a sessão INV-010 são fictícios. Para repetir o caso desde o início sem alterar os dados anteriores, pare o Compose e suba uma instância com outro nome de projeto (`docker compose -p inventario02 up -d --build --wait`).
+The access buttons use local demo identities. To replay with a new volume after stopping the stack, run `docker compose -p inventory02 up -d --build --wait` and later `docker compose -p inventory02 down`.
+
+---
+
+[**Developer Christian Sousa**](https://christiansousa.dev)
